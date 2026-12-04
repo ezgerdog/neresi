@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Neresi? · Sokak fotoğrafından yeri bul</title>
+<meta name="description" content="Neresi? Bir sokak fotoğrafına bak, haritada yerini bul. İstanbul, Türkiye ve Dünya modları; her gün herkese aynı 5 konum.">
+<meta name="theme-color" content="#0E1424">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/mapillary/mapillary.css">
+<style>
+  /* VOICE: a quick daily walk through Istanbul, friendly and a bit competitive
+     IDEA: you are dropped on a street; a folded city map waits in your pocket
+     PICTURE: the street photo fills the screen; the map is a pocket card in the corner
+     COLOUR/TYPE: night navy chrome, ferry-ticket yellow accent, Bosphorus blue, rounded heavy sans
+     LAYOUT: full-bleed viewer, floating top bar, map card bottom-right, sheets for results */
+  :root{--bg:#0E1424;--ink:#F3EFE6;--muted:#97A0BF;--gold:#FFC94A;--blue:#3D8BFF;--red:#E8303A;--card:#1A2340;--line:rgba(255,255,255,.1)}
+  *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+  #mly{position:fixed;inset:0;background:#05070E}
+  #noimg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--muted);font-weight:800}
+  #noimg.on{display:flex}
+  .top{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:10;display:flex;gap:8px;align-items:center;pointer-events:none}
+  .top>*{pointer-events:auto}
+  .pill{background:rgba(14,20,36,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:7px 12px;font-weight:900;white-space:nowrap}
+  .logo{font-size:20px;letter-spacing:-.3px}.logo b{color:var(--gold)}
+  .pill small{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.3px;text-transform:uppercase}
+  .sp{flex:1}
+  .ib{border:1px solid var(--line);background:rgba(14,20,36,.86);color:var(--ink);font:inherit;font-weight:900;font-size:15px;min-width:40px;height:40px;border-radius:12px;padding:0 10px;cursor:pointer;backdrop-filter:blur(8px)}
+  .ib:focus-visible,.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  /* pocket map */
+  #pocket{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;width:300px;display:flex;flex-direction:column;gap:8px;transition:width .25s}
+  #pocket.big{width:min(640px,calc(100vw - 24px))}
+  #gmapWrap{position:relative;height:200px;border-radius:16px;overflow:hidden;border:2px solid rgba(255,255,255,.2);box-shadow:0 14px 40px rgba(0,0,0,.5);transition:height .25s;background:#dfe6ee}
+  #pocket.big #gmapWrap{height:min(420px,calc(100vh - 170px))}
+  #gmap{position:absolute;inset:0}
+  .grow{position:absolute;top:8px;left:8px;z-index:500;border:0;border-radius:10px;width:34px;height:34px;background:rgba(14,20,36,.85);color:#fff;font-weight:900;cursor:pointer}
+  .btn{height:50px;border:0;border-radius:14px;font:inherit;font-weight:900;font-size:17px;cursor:pointer;color:#121426;background:linear-gradient(180deg,#FFD866,#F5B120);box-shadow:0 4px 0 #A97808}
+  .btn:disabled{filter:grayscale(.8);opacity:.6;cursor:default}
+  .btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #A97808}
+  .btn.ghost{background:rgba(255,255,255,.08);color:var(--ink);box-shadow:none;height:44px;font-size:15px}
+  .btn.wide{width:100%}
+  #mapToggle{display:none}
+  @media (max-width:640px){
+    #pocket{left:12px;right:12px;width:auto}
+    #pocket.big{width:auto}
+    #gmapWrap{height:0;border-width:0}
+    #pocket.open #gmapWrap{height:calc(100vh - 190px);border-width:2px}
+    .grow{display:none}
+    #mapToggle{display:block}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  }
+  /* sheets */
+  .ov{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(6,9,18,.7);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);opacity:0;pointer-events:none;transition:opacity .25s}
+  .ov.show{opacity:1;pointer-events:auto}
+  .ov:not(.show),.ov:not(.show) *{pointer-events:none!important}
+  .ov{visibility:hidden;transition:opacity .25s,visibility 0s .25s}.ov.show{visibility:visible;transition:opacity .25s,visibility 0s}
+  .sheet{width:min(560px,100%);max-height:96vh;overflow:auto;background:linear-gradient(180deg,#222C52,#171F3B);border:1px solid var(--line);border-radius:24px;padding:clamp(14px,2.4vh,22px);text-align:center}
+  .sheet h2{margin:0 0 4px;font-size:clamp(22px,3.4vh,28px);line-height:1.1}
+  .sheet p{margin:6px 0;color:#D6DAEE;font-weight:700}
+  .pts{font-size:clamp(34px,6vh,48px);font-weight:900;color:var(--gold);line-height:1;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .bar{height:10px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin:8px 0}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#FFB020,#3CCB7F);width:0;transition:width .9s cubic-bezier(.2,.9,.3,1)}
+  .rmap{height:min(300px,38vh);border-radius:16px;overflow:hidden;margin:10px 0;border:1px solid var(--line)}
+  .place{font-weight:900;font-size:16px}
+  .place small{color:var(--muted);font-weight:800}
+  .rounds{display:grid;gap:6px;margin:10px 0;text-align:left}
+  .rounds div{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:rgba(0,0,0,.2);border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px}
+  .rounds b{font-variant-numeric:tabular-nums}
+  .rounds span.d{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+  .stats div{background:rgba(0,0,0,.22);border-radius:12px;padding:8px 2px}.stats b{display:block;font-size:20px}.stats span{font-size:11px;color:var(--muted);font-weight:800}
+  .how{text-align:left;list-style:none;padding:0;margin:8px 0;font-weight:700;color:#D6DAEE;font-size:14.5px}
+  .how li{display:flex;gap:10px;margin:9px 0}.how li b{color:var(--gold);min-width:16px}
+  .credit{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:10px;line-height:1.5}.credit a{color:var(--ink)}
+  .next{font-size:13px;color:var(--muted);font-weight:800;margin-top:8px}.next b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .stack{display:grid;gap:8px;margin-top:10px}
+  #toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-14px);z-index:60;background:var(--ink);color:#121426;font-weight:900;font-size:14px;padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .pin-me{width:22px;height:22px;border-radius:50%;background:var(--gold);border:3px solid #121426;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .pin-real{width:24px;height:24px;border-radius:50%;background:#3CCB7F;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .leaflet-container{font:inherit}
+  .modeb{cursor:pointer;font:inherit;color:var(--ink);font-weight:900}
+  .modes{display:grid;gap:10px;margin:12px 0 4px}
+  .modes button{display:flex;align-items:center;gap:12px;text-align:left;border:2px solid var(--line);background:rgba(0,0,0,.22);color:var(--ink);font:inherit;font-weight:900;font-size:17px;border-radius:16px;padding:12px 14px;cursor:pointer}
+  .modes button.on{border-color:var(--gold)}
+  .modes button .e{font-size:28px}
+  .modes button span.t{flex:1}.modes button small{display:block;color:var(--muted);font-size:12.5px;font-weight:800}
+  .modes button b{color:var(--gold);font-size:14px;white-space:nowrap}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .seg button{border:2px solid var(--line);background:rgba(0,0,0,.22);color:var(--ink);font:inherit;font-weight:900;border-radius:14px;padding:10px 8px;cursor:pointer}
+  .seg button.on{border-color:var(--gold);background:rgba(255,201,74,.12)}
+  .seg button small{display:block;color:var(--muted);font-size:11.5px;font-weight:800;margin-top:2px}
+  @media (max-width:430px){.logo{display:none}.pill{padding:6px 9px}.ib{min-width:36px;height:38px;padding:0 8px}}
+  @media (prefers-reduced-motion:reduce){.bar i,#pocket,#gmapWrap{transition:none}}
+</style>
+</head>
+<body>
+<div id="mly"></div>
+<div id="noimg"></div>
+
+<div class="top">
+  <div class="pill logo">Neresi<b>?</b></div>
+  <button class="pill modeb" id="bMode"><small id="lMode">Mod</small><span id="vMode">İstanbul ▾</span></button>
+  <div class="pill"><small id="lRound">Tur</small><span id="vRound">1/5</span></div>
+  <div class="pill"><small id="lScore">Puan</small><span id="vScore">0</span></div>
+  <div class="sp"></div>
+  <button class="ib" id="bHow" aria-label="Nasıl oynanır">?</button>
+  <button class="ib" id="bStats" aria-label="İstatistikler">📊</button>
+  <button class="ib" id="bLang">EN</button>
+</div>
+
+<div id="pocket">
+  <div id="gmapWrap"><div id="gmap" aria-label="Harita"></div><button class="grow" id="bGrow" aria-label="Haritayı büyüt">⤢</button></div>
+  <div class="row2">
+    <button class="btn ghost wide" id="mapToggle"></button>
+    <button class="btn wide" id="bGuess" disabled></button>
+  </div>
+</div>
+
+<div class="ov" id="oRound"><div class="sheet">
+  <h2 id="rTitle"></h2>
+  <div class="pts" id="rPts">0</div>
+  <div class="bar"><i id="rBar"></i></div>
+  <p id="rDist"></p>
+  <div class="rmap" id="rmap"></div>
+  <div class="place" id="rPlace"></div>
+  <div class="stack"><button class="btn wide" id="bNext"></button><button class="btn ghost wide" id="bBackDaily" hidden></button></div>
+</div></div>
+
+<div class="ov" id="oEnd"><div class="sheet">
+  <h2 id="eTitle"></h2>
+  <div class="pts" id="ePts">0</div>
+  <p id="eSub"></p>
+  <div class="rounds" id="eRounds"></div>
+  <div class="stack">
+    <button class="btn wide" id="bShare"></button>
+    <button class="btn ghost wide" id="bPractice"></button>
+    <button class="btn ghost wide" id="bEndClose"></button>
+  </div>
+  <div class="next" id="eNext"></div>
+</div></div>
+
+<div class="ov" id="oMode"><div class="sheet">
+  <h2 id="mTitle"></h2>
+  <p id="mSub"></p>
+  <div class="seg" id="mType"></div>
+  <div class="modes" id="mList"></div>
+</div></div>
+
+<div class="ov" id="oStats"><div class="sheet">
+  <h2 id="sTitle"></h2>
+  <div class="stats" id="sGrid"></div>
+  <button class="btn ghost wide" id="bStatsClose">OK</button>
+</div></div>
+
+<div class="ov" id="oHow"><div class="sheet">
+  <h2 id="hTitle"></h2>
+  <ul class="how" id="hList"></ul>
+  <button class="btn wide" id="bHowClose"></button>
+  <div class="credit" id="credit"></div>
+</div></div>
+<div id="toast" role="status"></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/mapillary/mapillary.js"></script>
+<script>
+{
+"use strict";
+/* ===== CONFIG ===== */
+const MAPILLARY_TOKEN='{{TOKEN}}';
+const POOLS={{LOCS}};            // {mode:[[imageId, lat, lon, place, context, pano, year]]}
+const SITE='https://ezgerdog.github.io/neresi/';
+const ROUNDS=1,MAXPTS=5000,EPOCH=Date.UTC(2026,11,30);
+const MODES={
+  ist:{e:'🏙️',center:[41.03,28.98],zoom:10,minZoom:9,bounds:[[40.78,28.15],[41.35,29.75]],scale:5,perfect:0.05,rmax:16,salt:4242},
+  tr:{e:'🇹🇷',center:[39.1,35.3],zoom:5,minZoom:5,bounds:[[34.8,24.8],[43.2,46.2]],scale:120,perfect:0.5,rmax:13,salt:9137},
+  world:{e:'🌍',center:[25,10],zoom:2,minZoom:1,bounds:null,scale:1500,perfect:5,rmax:11,salt:2718}};
+let gm='ist';try{const v=localStorage.getItem('neresi_mode');if(MODES[v])gm=v;}catch(e){}
+let LOCS=POOLS[gm];
+
+const T={
+  tr:{round:'Tur',score:'Puan',guess:'📍 Tahmin et',pickFirst:'Haritaya pin bırak',map:'🗺️ Harita',hide:'📷 Fotoğraf',
+      perfect:'Tam isabet! 🎯',great:'Çok yakın!',good:'Fena değil',far:'Uzak kaldın',
+      dist:(d)=>`Tahminin gerçek yere <b>${d}</b> uzaklıkta`,next:'Sonraki tur →',finish:'Sonucu gör',
+      endTitle:'Günün yeri tamam',endSub:(n)=>`Günlük #${n}`,practiceTitle:'Rastgele',share:'📤 Sonucu paylaş',practice:'🎲 Rastgele modda oyna',close:'Kapat',otherModes:'🗺️ Diğer modların günlük yeri',daily:'Günlük',random:'Rastgele',nextRand:'Sonraki yer →',backDaily:'Günlük moda dön',
+      typeTitle:'Oyun türü',dailyDesc:'Herkese aynı 1 yer, her gün yenilenir',randomDesc:'Sınırsız rastgele yerler',played:'Oynanan',
+      nextDaily:'Yeni yer:',copied:'Sonuç kopyalandı. İstediğin yere yapıştır!',
+      stats:'İstatistikler',played:'Oynanan',avg:'Ortalama',best:'En iyi',streak:'Seri',
+      how:'Nasıl oynanır',start:'Başla',
+      hints:['Bir sokağa bırakıldın (İstanbul, Türkiye ya da Dünya; üstten modu seç). Fotoğrafa bak; okları kullanarak sokakta ilerleyebilir, etrafa dönebilirsin.','Nerede olduğunu düşünüyorsan sağ alttaki haritaya pin bırak ve <b>Tahmin et</b>\'e bas.','Gerçek yere ne kadar yakınsan o kadar puan: en fazla 5.000.','Her modda her gün herkese aynı 1 yer gelir; sonucunu paylaşıp arkadaşlarınla yarış. Daha fazlası için Rastgele mod sınırsız. Gece yarısı (İstanbul saati) yenilenir.'],
+      credit:'Yapımcı: <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Fotoğraflar: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> katkıcıları, CC BY-SA · Harita: © OpenStreetMap katkıcıları, © CARTO',
+      noimg:'Sokak fotoğrafı yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.',civ:'civarı',practiceChip:'Pratik',mode:'Mod',modeTitle:'Nerede oynamak istersin?',modeSub:'Her modun her gün kendi 1 yeri var. Rastgele modda sınırsız oyna.',
+      mn:{ist:'İstanbul',tr:'Türkiye',world:'Dünya'},md:{ist:'Semtler ve sokaklar',tr:'Türkiye\'nin dört bir yanı',world:'Dünyanın şehirleri'},todo:'Oynanmadı'},
+  en:{round:'Round',score:'Score',guess:'📍 Guess',pickFirst:'Drop a pin on the map',map:'🗺️ Map',hide:'📷 Photo',
+      perfect:'Spot on! 🎯',great:'Very close!',good:'Not bad',far:'Far off',
+      dist:(d)=>`Your guess was <b>${d}</b> from the real spot`,next:'Next round →',finish:'See results',
+      endTitle:"Today's spot is done",endSub:(n)=>`Daily #${n}`,practiceTitle:'Random',share:'📤 Share result',practice:'🎲 Play random mode',close:'Close',otherModes:"🗺️ Other modes' daily spots",daily:'Daily',random:'Random',nextRand:'Next spot →',backDaily:'Back to daily',
+      typeTitle:'Game type',dailyDesc:'Same 1 spot for everyone, new every day',randomDesc:'Unlimited random spots',played:'Played',
+      nextDaily:'New spot in',copied:'Result copied. Paste it anywhere!',
+      stats:'Statistics',played:'Played',avg:'Average',best:'Best',streak:'Streak',
+      how:'How to play',start:"Let's go",
+      hints:['You have been dropped on a street (Istanbul, Türkiye or the World; pick the mode at the top). Look around the photo; use the arrows to walk along the street.','When you think you know where you are, drop a pin on the map (bottom right) and press <b>Guess</b>.','The closer you are, the more points: up to 5,000.','In every mode everyone gets the same spot each day; share your result and compete with friends. Random mode is unlimited. They change at midnight (Istanbul time).'],
+      credit:'Made by <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Photos: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> contributors, CC BY-SA · Map: © OpenStreetMap contributors, © CARTO',
+      noimg:'Could not load the street photo. Check your connection and reload the page.',civ:'area',practiceChip:'Practice',mode:'Mode',modeTitle:'Where do you want to play?',modeSub:'Every mode has its own spot each day. Play unlimited in random mode.',
+      mn:{ist:'Istanbul',tr:'Türkiye',world:'World'},md:{ist:'Neighbourhoods and streets',tr:'Cities all over Türkiye',world:'Cities around the globe'},todo:'Not played'}
+};
+let lang='tr';try{lang=localStorage.getItem('neresi_lang')||((navigator.language||'tr').toLowerCase().startsWith('tr')?'tr':'en');}catch(e){}
+const t=k=>T[lang][k];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString(lang==='tr'?'tr-TR':'en-US');
+
+/* ===== math ===== */
+const rad=d=>d*Math.PI/180;
+function km(a,b){const h=Math.sin(rad(b[0]-a[0])/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(rad(b[1]-a[1])/2)**2;return 12742*Math.asin(Math.sqrt(h));}
+const points=d=>d<MODES[gm].perfect?MAXPTS:Math.round(MAXPTS*Math.exp(-d/MODES[gm].scale));
+const fmtDist=d=>d<1?`${Math.round(d*1000)} m`:`${(Math.round(d*10)/10).toLocaleString(lang==='tr'?'tr-TR':'en-US')} km`;
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};}
+function shuffled(seed){const r=mulberry(seed),a=LOCS.map((_,i)=>i);for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const dayIndex=()=>Math.floor((Date.now()+3*3600e3-EPOCH)/864e5);
+function dailySet(d){const per=Math.floor(LOCS.length/ROUNDS),cycle=Math.floor(d/per),pos=((d%per)+per)%per;const o=shuffled(MODES[gm].salt+cycle*7919);return o.slice(pos*ROUNDS,pos*ROUNDS+ROUNDS);}
+function msToMidnight(){return 864e5-((Date.now()+3*3600e3)%864e5);}
+
+/* ===== state ===== */
+let save={hist:{}};try{save=Object.assign(save,JSON.parse(localStorage.getItem('neresi_v1'))||{});}catch(e){}
+for(const k of Object.keys(save.hist))if(/^-?\d+$/.test(k)){save.hist['ist:'+k]=save.hist[k];delete save.hist[k];}
+const hk=(d,m=gm)=>m+':'+d;
+const persist=()=>{try{localStorage.setItem('neresi_v1',JSON.stringify(save));localStorage.setItem('neresi_lang',lang);localStorage.setItem('neresi_mode',gm);}catch(e){}};
+let mode='daily',day=dayIndex(),set=[],rounds=[],cur=0,pin=null;
+
+/* ===== maps ===== */
+const TILE='https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+const TILE_OPT={subdomains:'abcd',maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'};
+const icon=c=>L.divIcon({className:'',html:`<div class="${c}"></div>`,iconSize:[24,24],iconAnchor:[12,12]});
+const gmap=L.map('gmap',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView(MODES[gm].center,MODES[gm].zoom);
+function applyMapMode(){const M=MODES[gm];gmap.setMinZoom(M.minZoom);gmap.setMaxBounds(M.bounds?L.latLngBounds(M.bounds).pad(.05):null);gmap.options.maxBoundsViscosity=M.bounds?.6:0;gmap.setView(M.center,M.zoom);}
+applyMapMode();
+L.tileLayer(TILE,TILE_OPT).addTo(gmap);
+let pinMarker=null;
+gmap.on('click',e=>{
+  if($('oRound').classList.contains('show'))return;
+  const w=e.latlng.wrap();pin=[w.lat,w.lng];
+  if(pinMarker)pinMarker.setLatLng(e.latlng);else pinMarker=L.marker(e.latlng,{icon:icon('pin-me'),keyboard:false}).addTo(gmap);
+  $('bGuess').disabled=false;$('bGuess').textContent=t('guess');
+});
+let rmap=null,rLayer=null;
+function ensureRmap(){if(rmap)return;rmap=L.map('rmap',{zoomControl:false,attributionControl:true});L.tileLayer(TILE,TILE_OPT).addTo(rmap);rLayer=L.layerGroup().addTo(rmap);}
+
+/* ===== street viewer ===== */
+let viewer=null;
+function showImage(id){
+  $('noimg').classList.remove('on');
+  try{
+    if(!window.mapillary)throw new Error('no lib');
+    if(!viewer){viewer=new mapillary.Viewer({accessToken:MAPILLARY_TOKEN,container:'mly',imageId:String(id),component:{cover:false,sequence:false,keyboard:true}});
+      viewer.on('dataloading',()=>{});}
+    else viewer.moveTo(String(id)).catch(()=>noImg());
+  }catch(e){noImg();}
+}
+function noImg(){$('noimg').textContent=t('noimg');$('noimg').classList.add('on');}
+
+/* ===== game flow ===== */
+function startDaily(){
+  mode='daily';day=dayIndex();set=dailySet(day);
+  const h=save.hist[hk(day)];rounds=h?h.r.slice():[];cur=rounds.length;
+  if(cur>=ROUNDS){render();openEnd(false);return;}
+  loadRound();
+}
+let lastRand=[];function randIdx(){let i,n=0;do{i=Math.floor(Math.random()*LOCS.length);}while(lastRand.includes(i)&&++n<50);lastRand.push(i);if(lastRand.length>Math.min(40,LOCS.length-1))lastRand.shift();return i;}
+function startPractice(){
+  mode='random';set=[randIdx()];rounds=[];cur=0;loadRound();
+}
+function loadRound(){
+  pin=null;if(pinMarker){gmap.removeLayer(pinMarker);pinMarker=null;}
+  gmap.setView(MODES[gm].center,MODES[gm].zoom);
+  $('bGuess').disabled=true;$('bGuess').textContent=t('pickFirst');
+  showImage(LOCS[set[cur]][0]);render();
+}
+function render(){
+  $('lMode').textContent=t('mode');$('vMode').textContent=MODES[gm].e+' '+t('mn')[gm]+' ▾';
+  $('lRound').textContent=mode==='random'?t('random'):t('daily');
+  $('vRound').textContent=mode==='random'?`${t('round')} ${cur+1}`:`#${day+1}`;
+  $('lScore').textContent=t('score');$('vScore').textContent=fmt(rounds.reduce((a,r)=>a+r.p,0));
+  $('bLang').textContent=lang==='tr'?'EN':'TR';
+  $('mapToggle').textContent=$('pocket').classList.contains('open')?t('hide'):t('map');
+  if(!pin){$('bGuess').textContent=t('pickFirst');}else $('bGuess').textContent=t('guess');
+  document.documentElement.lang=lang;
+}
+function guess(){
+  if(!pin)return;
+  const L0=LOCS[set[cur]],real=[L0[1],L0[2]],d=km(pin,real),p=points(d);
+  rounds.push({d:Math.round(d*1000)/1000,p,g:[+pin[0].toFixed(5),+pin[1].toFixed(5)]});
+  if(mode==='daily'){save.hist[hk(day)]={r:rounds.slice()};persist();}
+  $('pocket').classList.remove('open');
+  showRound(rounds.length-1,true);
+}
+function showRound(i,fresh){
+  const r=rounds[i],L0=LOCS[set[i]],real=[L0[1],L0[2]];
+  $('rTitle').textContent=r.p>=4900?t('perfect'):r.p>=3500?t('great'):r.p>=1500?t('good'):t('far');
+  $('rPts').textContent=fmt(r.p);$('rDist').innerHTML=T[lang].dist(esc(fmtDist(r.d)));
+  $('rPlace').innerHTML=`📍 ${esc(L0[3])}${gm==='ist'?' '+esc(t('civ')):''} <small>· ${esc(L0[4])}</small>`;
+  $('bNext').textContent=mode==='random'?t('nextRand'):t('finish');
+  $('bBackDaily').hidden=mode!=='random';$('bBackDaily').textContent=t('backDaily');
+  $('rBar').style.width='0';$('oRound').classList.add('show');
+  ensureRmap();
+  setTimeout(()=>{
+    rmap.invalidateSize();rLayer.clearLayers();
+    L.marker(real,{icon:icon('pin-real')}).addTo(rLayer);L.marker(r.g,{icon:icon('pin-me')}).addTo(rLayer);
+    L.polyline([r.g,real],{color:'#121426',weight:3,dashArray:'6 6'}).addTo(rLayer);
+    rmap.fitBounds(L.latLngBounds([r.g,real]).pad(.35),{maxZoom:MODES[gm].rmax});
+    $('rBar').style.width=(100*r.p/MAXPTS)+'%';
+  },60);
+  render();
+}
+$('bGuess').onclick=guess;
+$('bNext').onclick=()=>{$('oRound').classList.remove('show');if(mode==='random'){set.push(randIdx());cur=rounds.length;loadRound();return;}cur=rounds.length;openEnd(true);};
+$('bBackDaily').onclick=()=>{$('oRound').classList.remove('show');startDaily();};
+$('mapToggle').onclick=()=>{$('pocket').classList.toggle('open');setTimeout(()=>gmap.invalidateSize(),260);render();};
+$('bGrow').onclick=()=>{$('pocket').classList.toggle('big');setTimeout(()=>gmap.invalidateSize(),260);};
+
+function squares(){return rounds.map(r=>r.p>=4500?'🟩':r.p>=2500?'🟨':r.p>=1000?'🟧':'🟥').join('');}
+function openEnd(fresh){
+  const total=rounds.reduce((a,r)=>a+r.p,0);
+  $('eTitle').textContent=mode==='daily'?t('endTitle'):t('practiceTitle');
+  $('ePts').textContent=`${fmt(total)} / ${fmt(MAXPTS*ROUNDS)}`;
+  $('eSub').textContent=MODES[gm].e+' '+t('mn')[gm]+' · '+T[lang].endSub(day+1);
+  $('eRounds').innerHTML=rounds.map((r,i)=>{const L0=LOCS[set[i]];return `<div><span>${['🟩','🟨','🟧','🟥'][r.p>=4500?0:r.p>=2500?1:r.p>=1000?2:3]}</span><span>${esc(L0[3])} <small style="color:var(--muted)">· ${esc(L0[4])}</small></span><span class="d">${esc(fmtDist(r.d))}</span><b>${fmt(r.p)}</b></div>`;}).join('');
+  $('bShare').textContent=t('share');$('bShare').hidden=mode!=='daily';
+  $('bPractice').textContent=t('practice');$('bEndClose').textContent=t('otherModes');
+  tick();$('oEnd').classList.add('show');
+}
+function tick(){if(mode!=='daily'){$('eNext').textContent='';return;}const ms=msToMidnight(),h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4),s=Math.floor(ms%6e4/1e3);
+  $('eNext').innerHTML=`${esc(t('nextDaily'))} <b>${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</b>`;}
+setInterval(()=>{if($('oEnd').classList.contains('show'))tick();},1000);
+let toastT;function toast(m){$('toast').textContent=m;$('toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('show'),2600);}
+$('bShare').onclick=async()=>{
+  const total=rounds.reduce((a,r)=>a+r.p,0);
+  const text=`Neresi? ${MODES[gm].e} ${t('mn')[gm]} #${day+1}\n${squares()} ${fmt(total)}/${fmt(MAXPTS)} · ${fmtDist(rounds[0].d)}\n${SITE}`;
+  if(navigator.share&&/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){try{await navigator.share({text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(text);toast(t('copied'));}catch(e){toast(text);}
+};
+$('bPractice').onclick=()=>{$('oEnd').classList.remove('show');startPractice();};
+$('bEndClose').onclick=()=>{$('oEnd').classList.remove('show');openMode();};
+
+/* ===== stats / how ===== */
+function openStats(){
+  const H=d=>save.hist[hk(d)],done=d=>H(d)&&H(d).r.length>=ROUNDS;
+  const days=Object.keys(save.hist).filter(k=>k.startsWith(gm+':')).map(k=>+k.split(':')[1]).filter(done).sort((a,b)=>a-b);
+  const totals=days.map(d=>H(d).r.reduce((a,r)=>a+r.p,0));
+  let streak=0;for(let d=dayIndex();done(d);d--)streak++;
+  if(!streak){for(let d=dayIndex()-1;done(d);d--)streak++;}
+  $('sTitle').textContent=t('stats')+' · '+MODES[gm].e+' '+t('mn')[gm];
+  $('sGrid').innerHTML=[[days.length,t('played')],[days.length?fmt(totals.reduce((a,b)=>a+b,0)/days.length):0,t('avg')],[days.length?fmt(Math.max(...totals)):0,t('best')],[streak,t('streak')]].map(([v,l])=>`<div><b>${v}</b><span>${esc(l)}</span></div>`).join('');
+  $('oStats').classList.add('show');
+}
+let pickType='daily';
+function openMode(){pickType=mode==='random'?'random':'daily';
+  $('mTitle').textContent=t('modeTitle');$('mSub').textContent=t('modeSub');const d=dayIndex();
+  $('mList').innerHTML=Object.keys(MODES).map(m=>{const h=save.hist[hk(d,m)],s=h?h.r.reduce((a,r)=>a+r.p,0):null;
+    const st=h&&h.r.length>=ROUNDS?'✓ '+fmt(s):t('todo');
+    return `<button data-m="${m}" class="${m===gm?'on':''}"><span class="e">${MODES[m].e}</span><span class="t">${esc(t('mn')[m])}<small>${esc(t('md')[m])}</small></span><b>${esc(st)}</b></button>`;}).join('');
+  $('mList').querySelectorAll('button').forEach(b=>b.onclick=()=>{setMode(b.dataset.m,pickType);$('oMode').classList.remove('show');});
+  const drawType=()=>{$('mType').innerHTML=['daily','random'].map(k=>`<button data-k="${k}" class="${k===pickType?'on':''}">${k==='daily'?'📅':'🎲'} ${esc(t(k))}<small>${esc(t(k+'Desc'))}</small></button>`).join('');
+    $('mType').querySelectorAll('button').forEach(b=>b.onclick=()=>{pickType=b.dataset.k;drawType();});};
+  drawType();
+  $('oMode').classList.add('show');
+}
+function setMode(m,type){if(!MODES[m])return;gm=m;LOCS=POOLS[gm];lastRand=[];persist();$('oEnd').classList.remove('show');applyMapMode();if(type==='random')startPractice();else startDaily();}
+$('bMode').onclick=openMode;
+$('bStats').onclick=openStats;$('bStatsClose').onclick=()=>$('oStats').classList.remove('show');
+function openHow(){$('hTitle').textContent=t('how');$('hList').innerHTML=t('hints').map((h,i)=>`<li><b>${i+1}</b><span>${h}</span></li>`).join('');$('bHowClose').textContent=t('start');$('credit').innerHTML=t('credit');$('oHow').classList.add('show');}
+$('bHow').onclick=openHow;$('bHowClose').onclick=()=>{$('oHow').classList.remove('show');try{localStorage.setItem('neresi_seen','1');}catch(e){}};
+$('bLang').onclick=()=>{lang=lang==='tr'?'en':'tr';persist();render();};
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o&&o.id!=='oRound')o.classList.remove('show');}));
+window.addEventListener('resize',()=>{gmap.invalidateSize();if(viewer)try{viewer.resize();}catch(e){}});
+
+if(location.search.includes('test'))window.__n={get set(){return set},get cur(){return cur},get rounds(){return rounds},get LOCS(){return LOCS},setMode,get gm(){return gm},startPractice,dayIndex,dailySet,points};
+startDaily();
+let seen=false;try{seen=!!localStorage.getItem('neresi_seen');}catch(e){}
+if(!seen)setTimeout(openHow,300);
+}
+</script>
+</body>
+</html>
