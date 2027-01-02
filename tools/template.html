@@ -240,9 +240,10 @@ const glOK=(()=>{try{const c=document.createElement('canvas');return!!(window.ma
 const glMaps=[];
 const labelExpr=()=>['coalesce',...(lang==='tr'?[['get','name:tr'],['get','name:en']]:[['get','name:en']]),['get','name_int'],['get','name:latin'],['get','name']];
 function applyLabels(m){try{for(const l of m.getStyle().layers){if(l.type==='symbol'&&l.layout&&l.layout['text-field'])m.setLayoutProperty(l.id,'text-field',labelExpr());}}catch(e){}}
-function relabel(){glMaps.forEach(applyLabels);}
+function relabel(){glMaps.forEach(m=>m.__relabel?m.__relabel():applyLabels(m));}
+window.__neresiMaps=glMaps;
 function addBase(map){
-  if(glOK){try{const g=L.maplibreGL({style:STYLE,attribution:GL_ATTR}).addTo(map);map.whenReady(()=>setTimeout(()=>{const m=g.getMaplibreMap();if(!m)return;glMaps.push(m);if(m.isStyleLoaded())applyLabels(m);m.on('load',()=>applyLabels(m));},0));return;}catch(e){}}
+  if(glOK){try{const g=L.maplibreGL({style:STYLE,attribution:GL_ATTR}).addTo(map);let tries=0;const hook=()=>{const m=g.getMaplibreMap();if(!m){if(++tries<50)setTimeout(hook,100);return;}glMaps.push(m);let done='';const go=()=>{if(done===lang)return;if(!m.isStyleLoaded())return;done=lang;applyLabels(m);};m.__relabel=()=>{done='';go();};m.on('styledata',go);m.on('idle',go);go();};setTimeout(hook,0);return;}catch(e){}}
   L.tileLayer(TILE,TILE_OPT).addTo(map);
 }
 const TILE_OPT={maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'};
