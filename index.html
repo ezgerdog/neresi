@@ -81,6 +81,7 @@
   .pin-me{width:22px;height:22px;border-radius:50%;background:var(--gold);border:3px solid #121426;box-shadow:0 2px 8px rgba(0,0,0,.5)}
   .pin-real{width:24px;height:24px;border-radius:50%;background:#3CCB7F;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
   .leaflet-container{font:inherit}
+  .leaflet-control-attribution{font-size:9.5px!important;line-height:1.3;max-width:70%;text-align:right}
   .modeb{cursor:pointer;font:inherit;color:var(--ink);font-weight:900}
   .modes{display:grid;gap:10px;margin:12px 0 4px}
   .modes button{display:flex;align-items:center;gap:12px;text-align:left;border:2px solid var(--line);background:rgba(0,0,0,.22);color:var(--ink);font:inherit;font-weight:900;font-size:17px;border-radius:16px;padding:12px 14px;cursor:pointer}
@@ -241,14 +242,13 @@ const glMaps=[];
 const labelExpr=()=>['coalesce',...(lang==='tr'?[['get','name:tr'],['get','name:en']]:[['get','name:en']]),['get','name_int'],['get','name:latin'],['get','name']];
 function applyLabels(m){try{for(const l of m.getStyle().layers){if(l.type==='symbol'&&l.layout&&l.layout['text-field'])m.setLayoutProperty(l.id,'text-field',labelExpr());}}catch(e){}}
 function relabel(){glMaps.forEach(m=>m.__relabel?m.__relabel():applyLabels(m));}
-window.__neresiMaps=glMaps;
 function addBase(map){
   if(glOK){try{const g=L.maplibreGL({style:STYLE,attribution:GL_ATTR}).addTo(map);let tries=0;const hook=()=>{const m=g.getMaplibreMap();if(!m){if(++tries<50)setTimeout(hook,100);return;}glMaps.push(m);let done='';const go=()=>{if(done===lang)return;if(!m.isStyleLoaded())return;done=lang;applyLabels(m);};m.__relabel=()=>{done='';go();};m.on('styledata',go);m.on('idle',go);go();};setTimeout(hook,0);return;}catch(e){}}
   L.tileLayer(TILE,TILE_OPT).addTo(map);
 }
 const TILE_OPT={maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'};
 const icon=c=>L.divIcon({className:'',html:`<div class="${c}"></div>`,iconSize:[24,24],iconAnchor:[12,12]});
-const gmap=L.map('gmap',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView(MODES[gm].center,MODES[gm].zoom);
+const gmap=L.map('gmap',{zoomControl:true,attributionControl:true,worldCopyJump:true,zoomSnap:0.25,zoomDelta:0.5}).setView(MODES[gm].center,MODES[gm].zoom);
 function homeView(){const M=MODES[gm],z=gmap.getSize();if(!z.x||!z.y){gmap.setView(M.center,M.zoom,{animate:false});return;}if(M.bounds)gmap.fitBounds(M.bounds,{animate:false,padding:[4,4]});else gmap.setView(M.center,M.zoom,{animate:false});}
 function applyMapMode(){const M=MODES[gm];gmap.setMaxBounds(null);gmap.setMinZoom(M.minZoom);homeView();}
 try{new ResizeObserver(()=>{if(!$('gmap').offsetWidth)return;try{gmap.invalidateSize({animate:false});if(!pin)homeView();}catch(e){}}).observe($('gmap'));}catch(e){}
