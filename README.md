@@ -24,6 +24,6 @@ Every mode has one daily spot, the same for everyone, refreshed at midnight Ista
 Vanilla JavaScript, Leaflet, MapillaryJS, seeded PRNG for the daily sets. The location pools were built with the Mapillary Graph API: a grid over İstanbul and Türkiye plus Natural Earth populated places worldwide, preferring recent panoramic images. İstanbul neighbourhood names come from OpenStreetMap Nominatim reverse geocoding (`tools/`).
 
 ## Credits
-Street photos: Mapillary contributors (CC BY-SA). Place names: Natural Earth (public domain) and © OpenStreetMap contributors. Map: © OpenStreetMap contributors, © CARTO. Libraries: Leaflet (BSD-2), MapillaryJS (MIT).
+Street photos: Mapillary contributors (CC BY-SA). Place names: Natural Earth (public domain) and © OpenStreetMap contributors. Map tiles: © OpenStreetMap contributors. Libraries: Leaflet (BSD-2), MapillaryJS (MIT).
 
 Made by [Ezgi Erdoğan](https://ezgerdog.github.io).

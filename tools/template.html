@@ -189,7 +189,7 @@ const T={
       stats:'İstatistikler',played:'Oynanan',avg:'Ortalama',best:'En iyi',streak:'Seri',
       how:'Nasıl oynanır',start:'Başla',
       hints:['Bir sokağa bırakıldın (İstanbul, Türkiye ya da Dünya; üstten modu seç). Fotoğrafa bak; okları kullanarak sokakta ilerleyebilir, etrafa dönebilirsin.','Nerede olduğunu düşünüyorsan sağ alttaki haritaya pin bırak ve <b>Tahmin et</b>\'e bas.','Gerçek yere ne kadar yakınsan o kadar puan: en fazla 5.000.','Her modda her gün herkese aynı 1 yer gelir; sonucunu paylaşıp arkadaşlarınla yarış. Daha fazlası için Rastgele mod sınırsız. Gece yarısı (İstanbul saati) yenilenir.'],
-      credit:'Yapımcı: <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Fotoğraflar: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> katkıcıları, CC BY-SA · Harita: © OpenStreetMap katkıcıları, © CARTO',
+      credit:'Yapımcı: <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Fotoğraflar: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> katkıcıları, CC BY-SA · Harita: © OpenStreetMap katkıcıları',
       noimg:'Sokak fotoğrafı yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.',civ:'civarı',practiceChip:'Pratik',mode:'Mod',modeTitle:'Nerede oynamak istersin?',modeSub:'Her modun her gün kendi 1 yeri var. Rastgele modda sınırsız oyna.',
       mn:{ist:'İstanbul',tr:'Türkiye',world:'Dünya'},md:{ist:'Semtler ve sokaklar',tr:'Türkiye\'nin dört bir yanı',world:'Dünyanın şehirleri'},todo:'Oynanmadı'},
   en:{round:'Round',score:'Score',guess:'📍 Guess',pickFirst:'Drop a pin on the map',map:'🗺️ Map',hide:'📷 Photo',
@@ -201,7 +201,7 @@ const T={
       stats:'Statistics',played:'Played',avg:'Average',best:'Best',streak:'Streak',
       how:'How to play',start:"Let's go",
       hints:['You have been dropped on a street (Istanbul, Türkiye or the World; pick the mode at the top). Look around the photo; use the arrows to walk along the street.','When you think you know where you are, drop a pin on the map (bottom right) and press <b>Guess</b>.','The closer you are, the more points: up to 5,000.','In every mode everyone gets the same spot each day; share your result and compete with friends. Random mode is unlimited. They change at midnight (Istanbul time).'],
-      credit:'Made by <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Photos: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> contributors, CC BY-SA · Map: © OpenStreetMap contributors, © CARTO',
+      credit:'Made by <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Photos: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> contributors, CC BY-SA · Map: © OpenStreetMap contributors',
       noimg:'Could not load the street photo. Check your connection and reload the page.',civ:'area',practiceChip:'Practice',mode:'Mode',modeTitle:'Where do you want to play?',modeSub:'Every mode has its own spot each day. Play unlimited in random mode.',
       mn:{ist:'Istanbul',tr:'Türkiye',world:'World'},md:{ist:'Neighbourhoods and streets',tr:'Cities all over Türkiye',world:'Cities around the globe'},todo:'Not played'}
 };
@@ -230,8 +230,8 @@ const persist=()=>{try{localStorage.setItem('neresi_v1',JSON.stringify(save));lo
 let mode='daily',day=dayIndex(),set=[],rounds=[],cur=0,pin=null;
 
 /* ===== maps ===== */
-const TILE='https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const TILE_OPT={subdomains:'abcd',maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'};
+const TILE='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_OPT={maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'};
 const icon=c=>L.divIcon({className:'',html:`<div class="${c}"></div>`,iconSize:[24,24],iconAnchor:[12,12]});
 const gmap=L.map('gmap',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView(MODES[gm].center,MODES[gm].zoom);
 function applyMapMode(){const M=MODES[gm];gmap.setMinZoom(M.minZoom);gmap.setMaxBounds(M.bounds?L.latLngBounds(M.bounds).pad(.05):null);gmap.options.maxBoundsViscosity=M.bounds?.6:0;gmap.setView(M.center,M.zoom);}
