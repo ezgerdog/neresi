@@ -7,6 +7,7 @@
 <meta name="description" content="Neresi? Bir sokak fotoğrafına bak, haritada yerini bul. İstanbul, Türkiye ve Dünya modları; her gün herkese aynı 5 konum.">
 <meta name="theme-color" content="#0E1424">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="vendor/mapillary/mapillary.css">
 <style>
   /* VOICE: a quick daily walk through Istanbul, friendly and a bit competitive
@@ -163,6 +164,8 @@
 <div id="toast" role="status"></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/maplibre/maplibre-gl.js"></script>
+<script src="vendor/maplibre/leaflet-maplibre-gl.js"></script>
 <script src="vendor/mapillary/mapillary.js"></script>
 <script>
 {
@@ -173,8 +176,8 @@ const POOLS={{LOCS}};            // {mode:[[imageId, lat, lon, place, context, p
 const SITE='https://ezgerdog.github.io/neresi/';
 const ROUNDS=1,MAXPTS=5000,EPOCH=Date.UTC(2026,11,30);
 const MODES={
-  ist:{e:'🏙️',center:[41.03,28.98],zoom:10,minZoom:8,bounds:[[40.78,28.15],[41.35,29.75]],scale:5,perfect:0.05,rmax:16,salt:4242},
-  tr:{e:'🇹🇷',center:[39.1,35.3],zoom:5,minZoom:4,bounds:[[34.8,24.8],[43.2,46.2]],scale:120,perfect:0.5,rmax:13,salt:9137},
+  ist:{e:'🏙️',center:[41.03,28.98],zoom:10,minZoom:1,bounds:[[40.78,28.15],[41.35,29.75]],scale:5,perfect:0.05,rmax:16,salt:4242},
+  tr:{e:'🇹🇷',center:[39.1,35.3],zoom:5,minZoom:1,bounds:[[34.8,24.8],[43.2,46.2]],scale:120,perfect:0.5,rmax:13,salt:9137},
   world:{e:'🌍',center:[25,10],zoom:2,minZoom:1,bounds:null,scale:1500,perfect:5,rmax:11,salt:2718}};
 let gm='ist';try{const v=localStorage.getItem('neresi_mode');if(MODES[v])gm=v;}catch(e){}
 let LOCS=POOLS[gm];
@@ -189,7 +192,7 @@ const T={
       stats:'İstatistikler',played:'Oynanan',avg:'Ortalama',best:'En iyi',streak:'Seri',
       how:'Nasıl oynanır',start:'Başla',
       hints:['Bir sokağa bırakıldın (İstanbul, Türkiye ya da Dünya; üstten modu seç). Fotoğrafa bak; okları kullanarak sokakta ilerleyebilir, etrafa dönebilirsin.','Nerede olduğunu düşünüyorsan sağ alttaki haritaya pin bırak ve <b>Tahmin et</b>\'e bas.','Gerçek yere ne kadar yakınsan o kadar puan: en fazla 5.000.','Her modda her gün herkese aynı 1 yer gelir; sonucunu paylaşıp arkadaşlarınla yarış. Daha fazlası için Rastgele mod sınırsız. Gece yarısı (İstanbul saati) yenilenir.'],
-      credit:'Yapımcı: <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Fotoğraflar: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> katkıcıları, CC BY-SA · Harita: © OpenStreetMap katkıcıları',
+      credit:'Yapımcı: <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Fotoğraflar: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> katkıcıları, CC BY-SA · Harita: OpenFreeMap, © OpenMapTiles, © OpenStreetMap katkıcıları',
       noimg:'Sokak fotoğrafı yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.',civ:'civarı',practiceChip:'Pratik',mode:'Mod',modeTitle:'Nerede oynamak istersin?',modeSub:'Her modun her gün kendi 1 yeri var. Rastgele modda sınırsız oyna.',
       mn:{ist:'İstanbul',tr:'Türkiye',world:'Dünya'},md:{ist:'Semtler ve sokaklar',tr:'Türkiye\'nin dört bir yanı',world:'Dünyanın şehirleri'},todo:'Oynanmadı'},
   en:{round:'Round',score:'Score',guess:'📍 Guess',pickFirst:'Drop a pin on the map',map:'🗺️ Map',hide:'📷 Photo',
@@ -201,7 +204,7 @@ const T={
       stats:'Statistics',played:'Played',avg:'Average',best:'Best',streak:'Streak',
       how:'How to play',start:"Let's go",
       hints:['You have been dropped on a street (Istanbul, Türkiye or the World; pick the mode at the top). Look around the photo; use the arrows to walk along the street.','When you think you know where you are, drop a pin on the map (bottom right) and press <b>Guess</b>.','The closer you are, the more points: up to 5,000.','In every mode everyone gets the same spot each day; share your result and compete with friends. Random mode is unlimited. They change at midnight (Istanbul time).'],
-      credit:'Made by <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Photos: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> contributors, CC BY-SA · Map: © OpenStreetMap contributors',
+      credit:'Made by <a href="https://ezgerdog.github.io" target="_blank" rel="noopener">Ezgi Erdoğan</a> · Photos: <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> contributors, CC BY-SA · Map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors',
       noimg:'Could not load the street photo. Check your connection and reload the page.',civ:'area',practiceChip:'Practice',mode:'Mode',modeTitle:'Where do you want to play?',modeSub:'Every mode has its own spot each day. Play unlimited in random mode.',
       mn:{ist:'Istanbul',tr:'Türkiye',world:'World'},md:{ist:'Neighbourhoods and streets',tr:'Cities all over Türkiye',world:'Cities around the globe'},todo:'Not played'}
 };
@@ -231,14 +234,25 @@ let mode='daily',day=dayIndex(),set=[],rounds=[],cur=0,pin=null;
 
 /* ===== maps ===== */
 const TILE='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const STYLE='https://tiles.openfreemap.org/styles/liberty';
+const GL_ATTR='<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const glOK=(()=>{try{const c=document.createElement('canvas');return!!(window.maplibregl&&L.maplibreGL&&(c.getContext('webgl2')||c.getContext('webgl')));}catch(e){return false;}})();
+const glMaps=[];
+const labelExpr=()=>['coalesce',...(lang==='tr'?[['get','name:tr'],['get','name:en']]:[['get','name:en']]),['get','name_int'],['get','name:latin'],['get','name']];
+function applyLabels(m){try{for(const l of m.getStyle().layers){if(l.type==='symbol'&&l.layout&&l.layout['text-field'])m.setLayoutProperty(l.id,'text-field',labelExpr());}}catch(e){}}
+function relabel(){glMaps.forEach(applyLabels);}
+function addBase(map){
+  if(glOK){try{const g=L.maplibreGL({style:STYLE,attribution:GL_ATTR}).addTo(map);map.whenReady(()=>setTimeout(()=>{const m=g.getMaplibreMap();if(!m)return;glMaps.push(m);if(m.isStyleLoaded())applyLabels(m);m.on('load',()=>applyLabels(m));},0));return;}catch(e){}}
+  L.tileLayer(TILE,TILE_OPT).addTo(map);
+}
 const TILE_OPT={maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'};
 const icon=c=>L.divIcon({className:'',html:`<div class="${c}"></div>`,iconSize:[24,24],iconAnchor:[12,12]});
 const gmap=L.map('gmap',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView(MODES[gm].center,MODES[gm].zoom);
 function homeView(){const M=MODES[gm],z=gmap.getSize();if(!z.x||!z.y){gmap.setView(M.center,M.zoom,{animate:false});return;}if(M.bounds)gmap.fitBounds(M.bounds,{animate:false,padding:[4,4]});else gmap.setView(M.center,M.zoom,{animate:false});}
-function applyMapMode(){const M=MODES[gm];gmap.setMaxBounds(null);gmap.setMinZoom(M.minZoom);homeView();try{gmap.setMaxBounds(M.bounds?L.latLngBounds(M.bounds).pad(.25):null);}catch(e){}gmap.options.maxBoundsViscosity=M.bounds?.6:0;}
+function applyMapMode(){const M=MODES[gm];gmap.setMaxBounds(null);gmap.setMinZoom(M.minZoom);homeView();}
 try{new ResizeObserver(()=>{if(!$('gmap').offsetWidth)return;try{gmap.invalidateSize({animate:false});if(!pin)homeView();}catch(e){}}).observe($('gmap'));}catch(e){}
 applyMapMode();
-L.tileLayer(TILE,TILE_OPT).addTo(gmap);
+addBase(gmap);
 let pinMarker=null;
 gmap.on('click',e=>{
   if($('oRound').classList.contains('show'))return;
@@ -247,7 +261,7 @@ gmap.on('click',e=>{
   $('bGuess').disabled=false;$('bGuess').textContent=t('guess');
 });
 let rmap=null,rLayer=null;
-function ensureRmap(){if(rmap)return;rmap=L.map('rmap',{zoomControl:false,attributionControl:true});L.tileLayer(TILE,TILE_OPT).addTo(rmap);rLayer=L.layerGroup().addTo(rmap);}
+function ensureRmap(){if(rmap)return;rmap=L.map('rmap',{zoomControl:false,attributionControl:true});addBase(rmap);rLayer=L.layerGroup().addTo(rmap);}
 
 /* ===== street viewer ===== */
 let viewer=null;
@@ -373,7 +387,7 @@ $('bMode').onclick=openMode;
 $('bStats').onclick=openStats;$('bStatsClose').onclick=()=>$('oStats').classList.remove('show');
 function openHow(){$('hTitle').textContent=t('how');$('hList').innerHTML=t('hints').map((h,i)=>`<li><b>${i+1}</b><span>${h}</span></li>`).join('');$('bHowClose').textContent=t('start');$('credit').innerHTML=t('credit');$('oHow').classList.add('show');}
 $('bHow').onclick=openHow;$('bHowClose').onclick=()=>{$('oHow').classList.remove('show');try{localStorage.setItem('neresi_seen','1');}catch(e){}};
-$('bLang').onclick=()=>{lang=lang==='tr'?'en':'tr';persist();render();};
+$('bLang').onclick=()=>{lang=lang==='tr'?'en':'tr';persist();render();relabel();};
 document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o&&o.id!=='oRound')o.classList.remove('show');}));
 window.addEventListener('resize',()=>{gmap.invalidateSize();if(viewer)try{viewer.resize();}catch(e){}});
 
