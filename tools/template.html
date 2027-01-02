@@ -234,9 +234,9 @@ const TILE='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_OPT={maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'};
 const icon=c=>L.divIcon({className:'',html:`<div class="${c}"></div>`,iconSize:[24,24],iconAnchor:[12,12]});
 const gmap=L.map('gmap',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView(MODES[gm].center,MODES[gm].zoom);
-function homeView(){const M=MODES[gm];if(M.bounds)gmap.fitBounds(M.bounds,{animate:false,padding:[4,4]});else gmap.setView(M.center,M.zoom,{animate:false});}
-function applyMapMode(){const M=MODES[gm];gmap.setMaxBounds(null);gmap.setMinZoom(M.minZoom);homeView();gmap.setMaxBounds(M.bounds?L.latLngBounds(M.bounds).pad(.25):null);gmap.options.maxBoundsViscosity=M.bounds?.6:0;}
-try{new ResizeObserver(()=>{if(!$('gmap').offsetWidth)return;gmap.invalidateSize({animate:false});if(!pin)homeView();}).observe($('gmap'));}catch(e){}
+function homeView(){const M=MODES[gm],z=gmap.getSize();if(!z.x||!z.y){gmap.setView(M.center,M.zoom,{animate:false});return;}if(M.bounds)gmap.fitBounds(M.bounds,{animate:false,padding:[4,4]});else gmap.setView(M.center,M.zoom,{animate:false});}
+function applyMapMode(){const M=MODES[gm];gmap.setMaxBounds(null);gmap.setMinZoom(M.minZoom);homeView();try{gmap.setMaxBounds(M.bounds?L.latLngBounds(M.bounds).pad(.25):null);}catch(e){}gmap.options.maxBoundsViscosity=M.bounds?.6:0;}
+try{new ResizeObserver(()=>{if(!$('gmap').offsetWidth)return;try{gmap.invalidateSize({animate:false});if(!pin)homeView();}catch(e){}}).observe($('gmap'));}catch(e){}
 applyMapMode();
 L.tileLayer(TILE,TILE_OPT).addTo(gmap);
 let pinMarker=null;
